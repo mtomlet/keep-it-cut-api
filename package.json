@@ -1,0 +1,22 @@
+{
+  "name": "keep-it-cut-meevo-webhook",
+  "version": "1.0.0",
+  "description": "Meevo API webhook for Keep It Cut barber shop voice agent (Retell AI)",
+  "main": "meevo-webhook.js",
+  "scripts": {
+    "start": "node meevo-webhook.js",
+    "dev": "nodemon meevo-webhook.js",
+    "test": "node test-webhook.js"
+  },
+  "keywords": ["meevo", "retell", "voice-ai", "webhook", "barbershop"],
+  "author": "Mark Tomlet",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "axios": "^1.6.2",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}
