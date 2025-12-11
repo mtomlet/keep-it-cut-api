@@ -1,0 +1,8 @@
+[build]
+builder = "nixpacks"
+buildCommand = "cd api && npm install"
+
+[deploy]
+startCommand = "cd api && npm start"
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 10
