@@ -287,7 +287,9 @@ app.post('/api/book-appointment', async (req, res) => {
         FirstName: client_first_name,
         LastName: client_last_name,
         Email: client_email,
-        MobilePhone: client_phone?.replace(/\D/g, '')
+        MobilePhone: client_phone?.replace(/\D/g, ''),
+        ObjectState: 2026, // Active
+        OnlineBookingAccess: true
       };
 
       const clientResult = await callMeevoAPI(
@@ -297,8 +299,17 @@ app.post('/api/book-appointment', async (req, res) => {
       );
 
       if (clientResult.success) {
-        bookingClientId = clientResult.data?.id || clientResult.data?.clientId;
+        bookingClientId = clientResult.data?.id || clientResult.data?.clientId || clientResult.data?.data?.clientId;
         console.log('✅ Created new client:', bookingClientId);
+        console.log('Client response:', JSON.stringify(clientResult.data, null, 2));
+
+        if (!bookingClientId) {
+          return res.json({
+            success: false,
+            error: 'Client created but no clientId returned',
+            debug: clientResult.data
+          });
+        }
       } else {
         return res.json({
           success: false,
@@ -897,63 +908,8 @@ app.get('/health', (req, res) => {
 // ==================== START SERVER ====================
 
 const PORT = process.env.PORT || 3000;
-
 app.listen(PORT, () => {
-  console.log('\n' + '='.repeat(60));
-  console.log('✅ Keep It Cut Webhook running on port', PORT);
-  console.log('='.repeat(60));
-  console.log('📍 Meevo API:', CONFIG.API_URL);
-  console.log('🏢 Tenant:', CONFIG.TENANT_ID, '| Location:', CONFIG.DEFAULT_LOCATION_ID);
-  console.log('');
-  console.log('Available endpoints:');
-  console.log('  POST /api/lookup-caller');
-  console.log('  POST /api/find-availability');
-  console.log('  POST /api/book-appointment');
-  console.log('  POST /api/cancel-appointment');
-  console.log('  POST /api/reschedule-appointment');
-  console.log('  POST /api/mark-late (BLOCKED - transfers to human)');
-  console.log('  POST /api/lookup-appointment');
-  console.log('  GET  /api/services');
-  console.log('  GET  /api/employees');
-  console.log('  GET  /health');
-  console.log('='.repeat(60) + '\n');
-});
-
-module.exports = app;
-
-// Simple booking endpoint (Retell AI friendly)
-app.post('/api/book-simple', async (req, res) => {
-  const {first_name, last_name, phone, email, service_type, stylist_name, appointment_date, appointment_time} = req.body;
-  
-  try {
-    const token = await getMeevoToken();
-    
-    // Find/create client
-    let client = await findClientByPhone(token, phone);
-    if (!client) {
-      client = await createMeevoClient(token, {firstName: first_name, lastName: last_name, email, phone});
-    }
-    
-    // Get service
-    const services = await axios.get(`${MEEVO_API_URL}/services?TenantId=${MEEVO_TENANT_ID}&LocationId=${MEEVO_DEFAULT_LOCATION_ID}`, {headers: {Authorization: `Bearer ${token}`}});
-    const service = services.data?.data?.find(s => s.displayName?.toLowerCase().includes(service_type?.toLowerCase() || 'haircut')) || services.data?.data?.[0];
-    
-    // Get employee if specified  
-    let employee_id = null;
-    if (stylist_name) {
-      const employees = await axios.get(`${MEEVO_API_URL}/employees?TenantId=${MEEVO_TENANT_ID}&LocationId=${MEEVO_DEFAULT_LOCATION_ID}`, {headers: {Authorization: `Bearer ${token}`}});
-      const emp = employees.data?.data?.find(e => `${e.firstName} ${e.lastName}`.toLowerCase().includes(stylist_name.toLowerCase()));
-      employee_id = emp?.id;
-    }
-    
-    // Book
-    const datetime = appointment_time ? `${appointment_date}T${appointment_time}:00` : `${appointment_date}T10:00:00`;
-    const bookingData = new URLSearchParams({ServiceId: service.serviceId, StartTime: datetime, ClientId: client.clientId, EmployeeId: employee_id || services.data?.data?.[0]?.defaultEmployeeId || '93f41bbc-0f79-4ce6-9f0c-b3a401123f3d'});
-    
-    const result = await axios.post(`${MEEVO_API_URL}/book/service?TenantId=${MEEVO_TENANT_ID}&LocationId=${MEEVO_DEFAULT_LOCATION_ID}`, bookingData, {headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded'}});
-    
-    res.json({success: true, appointment_id: result.data?.appointmentId, confirmation: `Booked for ${first_name} ${last_name}`});
-  } catch (err) {
-    res.json({success: false, error: err.message});
-  }
+  console.log(`\n✅ Keep It Cut Meevo Webhook Server`);
+  console.log(`🚀 Listening on port ${PORT}`);
+  console.log(`📍 Health check: http://localhost:${PORT}/health\n`);
 });
